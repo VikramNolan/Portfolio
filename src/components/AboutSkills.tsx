@@ -11,8 +11,8 @@ import {
   LayoutGrid,
   Mail,
   MapPin,
-  Settings,
   Sparkles,
+  Wrench,
 } from "lucide-react";
 import { achievements, profile, skillGroups, type SkillIcon } from "@/lib/content";
 import { gsap } from "@/lib/gsap";
@@ -24,21 +24,11 @@ const SKILL_ICONS: Record<
   code: Code2,
   sparkles: Sparkles,
   chart: ChartColumn,
-  gear: Settings,
+  gear: Wrench,
   database: Database,
   cloud: Cloud,
   grid: LayoutGrid,
   globe: Globe,
-};
-
-/** The two densest categories take a wider desktop card so the 3-column grid fills cleanly. */
-const WIDE_CARDS = new Set<SkillIcon>(["sparkles", "gear"]);
-
-const skillLayout = (icon: SkillIcon) => {
-  if (icon === "globe") return " is-full";
-  if (WIDE_CARDS.has(icon)) return " is-wide";
-  if (icon === "grid") return " is-tablet-wide";
-  return "";
 };
 
 export default function AboutSkills() {
@@ -118,18 +108,15 @@ export default function AboutSkills() {
 
         <div className="about-block reveal-item">
           <div className="skills-head">
-            <div>
-              <p className="eyebrow-dot">
-                <span className="pulse-dot" aria-hidden="true" />
-                Skills &amp; tools
-              </p>
-              <h2 className="display" style={{ marginTop: 16 }}>
-                What I work with.
-              </h2>
-            </div>
-            <p className="skills-summary mono">
-              {String(skillGroups.length).padStart(2, "0")} categories ·{" "}
-              {skillGroups.reduce((sum, group) => sum + group.items.length, 0)} skills
+            <p className="skills-kicker mono">
+              <span className="skills-pill">Skills</span>
+            </p>
+            <h2 className="display skills-title">
+              What I <span className="skills-title-accent">work with.</span>
+            </h2>
+            <p className="skills-sub">
+              A well-rounded skill set to build, learn and innovate in the world of AI &amp; Data
+              Science.
             </p>
           </div>
 
@@ -137,19 +124,15 @@ export default function AboutSkills() {
             {skillGroups.map((group) => {
               const Icon = SKILL_ICONS[group.icon];
               return (
-                <article
-                  className={`skill-card${skillLayout(group.icon)}`}
-                  key={group.title}
-                >
+                <article className="skill-card" key={group.title}>
                   <header className="skill-card-head">
                     <span className="skill-card-icon" aria-hidden="true">
-                      <Icon size={17} strokeWidth={1.75} />
+                      <Icon size={22} strokeWidth={1.7} />
                     </span>
-                    <h3>{group.title}</h3>
-                    <span className="skill-card-count mono">
-                      <span aria-hidden="true">{String(group.items.length).padStart(2, "0")}</span>
-                      <span className="sr-only">{group.items.length} skills</span>
-                    </span>
+                    <div className="skill-card-copy">
+                      <h3>{group.title}</h3>
+                      <p className="skill-card-desc">{group.description}</p>
+                    </div>
                   </header>
                   <div className="chips">
                     {group.items.map((item) => (

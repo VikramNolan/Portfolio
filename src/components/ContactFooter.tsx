@@ -1,32 +1,21 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowUp, ArrowUpRight, Check, Copy, Mail } from "lucide-react";
-import AmbientVanta from "./AmbientVanta";
-import BlurText from "./reactbits/BlurText";
-import Magnet from "./reactbits/Magnet";
-import { GitHubIcon, LinkedInIcon } from "./BrandIcons";
+import { ArrowUp, ArrowUpRight, Check, Copy } from "lucide-react";
 import { navLinks, profile, projects } from "@/lib/content";
 import { scrollToSection, scrollToY } from "@/lib/scroll";
 
-const CONTACT_SKY = {
-  baseColor: 0x140e09,
-  lowlightColor: 0x3f2510,
-  midtoneColor: 0x8a5222,
-  highlightColor: 0xf0a35e,
-  blurFactor: 0.78,
-  speed: 0.8,
-  zoom: 0.8,
-  scale: 1.6,
-  scaleMobile: 3,
-};
+const FORMSPREE_ENDPOINT = "https://formspree.io/f/xeakzyyg";
+
+type FormState = "idle" | "sending" | "success" | "error";
 
 export default function ContactFooter() {
   const pathname = usePathname();
   const isHome = pathname === "/";
   const [copied, setCopied] = useState(false);
+  const [formState, setFormState] = useState<FormState>("idle");
   const timerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -69,6 +58,29 @@ export default function ContactFooter() {
     }
   }, []);
 
+  const handleSubmit = useCallback(
+    async (event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      if (formState === "sending") return;
+      const form = event.currentTarget;
+      setFormState("sending");
+
+      try {
+        const response = await fetch(FORMSPREE_ENDPOINT, {
+          method: "POST",
+          body: new FormData(form),
+          headers: { Accept: "application/json" },
+        });
+        if (!response.ok) throw new Error(`Formspree request failed: ${response.status}`);
+        form.reset();
+        setFormState("success");
+      } catch {
+        setFormState("error");
+      }
+    },
+    [formState],
+  );
+
   const handleNav = useCallback(
     (event: React.MouseEvent<HTMLAnchorElement>, href: string) => {
       if (isHome && href.startsWith("/#")) {
@@ -83,75 +95,146 @@ export default function ContactFooter() {
 
   return (
     <footer id="contact" className="contact" aria-label="Contact">
-      <div className="panel on-dark">
-        <AmbientVanta effect="FOG" className="panel-vanta" options={CONTACT_SKY} />
-
+      <div className="panel">
         <div className="panel-inner">
-          <p className="status-line">
-            <span className="pulse-dot" aria-hidden="true" />
-            {profile.status}
-          </p>
-
-          <div className="contact-heading" role="heading" aria-level={2}>
-            <BlurText
-              text="Hiring for a Data Science or ML role?"
-              animateBy="words"
-              delay={45}
-              trigger="view"
-              className="font-semibold"
-            />
-            <BlurText text="Let's talk." animateBy="letters" delay={38} trigger="view" color="#f0a35e" />
+          <div className="contact-hero">
+            <h2 className="contact-heading contact-serif">
+              Let&apos;s build <em>something useful.</em>
+            </h2>
+            <p className="contact-status mono">
+              <span className="contact-status-dot" aria-hidden="true" />
+              Open to full-time roles
+            </p>
           </div>
 
-          <p className="contact-copy">
-            I&apos;m looking for a full-time Data Science or ML role where I can ship real models and
-            GenAI systems with a team that cares about craft. Have a role, a project or just a question?
-            My inbox is open — I usually reply within a day or two.
-          </p>
+          <div className="contact-grid">
+            <div className="contact-info">
+              <p className="contact-copy">
+                Have a role, a project or a dataset that needs a model?
+                <br />
+                Send a note and I&apos;ll get back to you.
+              </p>
 
-          <div className="contact-ctas">
-            <Magnet padding={50} magnetStrength={5}>
-              <a className="pill pill-solid" href={`mailto:${profile.email}`}>
-                <Mail size={16} aria-hidden="true" />
-                Email me
-                <span className="pill-arrow" aria-hidden="true">
-                  <ArrowUpRight size={15} />
-                </span>
+              <a className="contact-email contact-serif" href={`mailto:${profile.email}`}>
+                {profile.email}
               </a>
-            </Magnet>
-            <Magnet padding={50} magnetStrength={5}>
-              <button type="button" className="pill pill-ghost" onClick={copyEmail}>
-                {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
+
+              <button type="button" className="contact-copy-btn mono" onClick={copyEmail}>
+                {copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
                 {copied ? "Copied!" : "Copy email"}
               </button>
-            </Magnet>
-            <span className="copy-note mono" role="status" aria-live="polite">
-              {copied ? "Copied to clipboard" : ""}
-            </span>
-          </div>
+              <span className="sr-only" role="status" aria-live="polite">
+                {copied ? "Email copied to clipboard" : ""}
+              </span>
 
-          <div className="contact-ctas" style={{ marginTop: 14 }}>
-            <a
-              className="pill pill-ghost pill-sm"
-              href={profile.github}
-              target="_blank"
-              rel="noopener noreferrer"
+              <ul className="contact-rows">
+                <li>
+                  <span className="contact-row-label mono">Phone</span>
+                  <a href={profile.phoneHref}>{profile.phone}</a>
+                </li>
+                <li>
+                  <span className="contact-row-label mono">LinkedIn</span>
+                  <a href={profile.linkedin} target="_blank" rel="noopener noreferrer">
+                    {profile.linkedinPath}
+                    <ArrowUpRight size={16} aria-hidden="true" />
+                  </a>
+                </li>
+                <li>
+                  <span className="contact-row-label mono">GitHub</span>
+                  <a href={profile.github} target="_blank" rel="noopener noreferrer">
+                    {profile.githubPath}
+                    <ArrowUpRight size={16} aria-hidden="true" />
+                  </a>
+                </li>
+              </ul>
+            </div>
+
+            <form
+              className="contact-form-card"
+              action={FORMSPREE_ENDPOINT}
+              method="POST"
+              onSubmit={handleSubmit}
             >
-              <GitHubIcon size={15} />
-              GitHub
-            </a>
-            <a
-              className="pill pill-ghost pill-sm"
-              href={profile.linkedin}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <LinkedInIcon size={15} />
-              LinkedIn
-            </a>
-            <span className="copy-note mono" style={{ minWidth: 0 }}>
-              {profile.email}
-            </span>
+              <input type="hidden" name="_subject" value="New message from vikram-portfolio" />
+              <input
+                type="text"
+                name="_gotcha"
+                className="contact-honeypot"
+                tabIndex={-1}
+                autoComplete="off"
+                aria-hidden="true"
+              />
+
+              <div className="contact-field">
+                <label htmlFor="contact-name" className="mono">
+                  Name
+                </label>
+                <input
+                  id="contact-name"
+                  name="name"
+                  type="text"
+                  placeholder="Your name"
+                  autoComplete="name"
+                  required
+                />
+              </div>
+
+              <div className="contact-field">
+                <label htmlFor="contact-email" className="mono">
+                  Email
+                </label>
+                <input
+                  id="contact-email"
+                  name="email"
+                  type="email"
+                  placeholder="you@company.com"
+                  autoComplete="email"
+                  required
+                />
+              </div>
+
+              <div className="contact-field">
+                <label htmlFor="contact-message" className="mono">
+                  Message
+                </label>
+                <textarea
+                  id="contact-message"
+                  name="message"
+                  rows={5}
+                  placeholder="What would you like to build?"
+                  required
+                />
+              </div>
+
+              {formState === "success" && (
+                <p className="contact-form-note is-success" role="status">
+                  Thanks — your message is on its way. I&apos;ll get back to you soon.
+                </p>
+              )}
+              {formState === "error" && (
+                <p className="contact-form-note is-error" role="alert">
+                  Something went wrong. Please email me directly at {profile.email}.
+                </p>
+              )}
+
+              <div className="contact-form-actions">
+                <button type="submit" className="contact-submit" disabled={formState === "sending"}>
+                  {formState === "sending"
+                    ? "Sending..."
+                    : formState === "success"
+                      ? "Message sent"
+                      : "Send message"}
+                  {formState === "success" ? (
+                    <Check size={16} aria-hidden="true" />
+                  ) : (
+                    <ArrowUpRight size={16} aria-hidden="true" />
+                  )}
+                </button>
+                <p className="contact-privacy">
+                  Your details are only used to reply to this message.
+                </p>
+              </div>
+            </form>
           </div>
 
           <div className="footer-grid">
@@ -199,6 +282,9 @@ export default function ContactFooter() {
                   <a href={`mailto:${profile.email}`}>Email</a>
                 </li>
                 <li>
+                  <a href={profile.phoneHref}>Phone</a>
+                </li>
+                <li>
                   <a href={profile.github} target="_blank" rel="noopener noreferrer">
                     GitHub
                   </a>
@@ -215,7 +301,7 @@ export default function ContactFooter() {
               <h3>Status</h3>
               <ul>
                 <li className="with-dot" style={{ listStyle: "none" }}>
-                  <span className="pulse-dot" aria-hidden="true" style={{ width: 7, height: 7 }} />
+                  <span className="contact-status-dot" aria-hidden="true" />
                   Open to full-time roles
                 </li>
                 <li>{profile.location}</li>

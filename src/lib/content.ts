@@ -38,10 +38,14 @@ export const profile = {
   location: "Tamil Nadu, India",
   status: "Open to full-time Data Science / ML roles",
   email: "svikram0530@gmail.com",
+  phone: "+91 81488 01805",
+  phoneHref: "tel:+918148801805",
   github: "https://github.com/VikramNolan",
   linkedin: "https://www.linkedin.com/in/vikramnolan",
   githubLabel: "github.com/VikramNolan",
   linkedinLabel: "linkedin.com/in/vikramnolan",
+  githubPath: "/VikramNolan",
+  linkedinPath: "/in/vikramnolan",
   flapWords: ["RAG PIPELINES", "LLM APPLICATIONS", "DEEP LEARNING", "MODEL DEPLOYMENT"],
   heroLine:
     "I build end-to-end machine learning and generative AI applications — from data pipelines and trained models to interfaces people can actually use.",
@@ -323,44 +327,57 @@ export type SkillIcon =
   | "grid"
   | "globe";
 
-export const skillGroups: { title: string; icon: SkillIcon; items: string[] }[] = [
+export const skillGroups: {
+  title: string;
+  description: string;
+  icon: SkillIcon;
+  items: string[];
+}[] = [
   {
     title: "Languages & Frameworks",
+    description: "Core libraries for models, NLP and APIs.",
     icon: "code",
     items: ["Python", "Scikit-learn", "TensorFlow", "Keras", "PyTorch", "NLTK", "Hugging Face Transformers", "OpenCV", "FastAPI", "Flask"],
   },
   {
     title: "Generative AI & LLMs",
+    description: "Build with LLMs, RAG pipelines and prompt design.",
     icon: "sparkles",
     items: ["LangChain", "RAG", "LlamaIndex", "LangGraph", "LangServe", "AutoGen", "Prompt Engineering", "GPT", "Gemini", "LLaMA", "Falcon", "DeepSeek"],
   },
   {
     title: "Data Science & AI",
+    description: "Train, evaluate and deploy predictive models.",
     icon: "chart",
     items: ["Machine Learning", "Deep Learning", "NLP", "Time Series Analysis", "Predictive Modeling", "Statistical Analysis", "Model Deployment", "AutoML"],
   },
   {
     title: "Data & Tools",
+    description: "Everyday libraries and tools for data workflows.",
     icon: "gear",
     items: ["Pandas", "NumPy", "Matplotlib", "Seaborn", "spaCy", "OpenAI API", "REST APIs", "GraphQL", "Neo4j", "Docker", "GitHub Actions", "CI/CD Pipelines"],
   },
   {
     title: "Databases",
+    description: "Store, search and query structured and vector data.",
     icon: "database",
     items: ["SQL", "Pinecone", "FAISS", "ChromaDB"],
   },
   {
     title: "Cloud",
+    description: "Deploy and run workloads on AWS.",
     icon: "cloud",
     items: ["AWS EC2", "AWS S3", "IAM", "ELB", "CloudWatch"],
   },
   {
     title: "Applications",
+    description: "Practical AI systems for real-world workflows.",
     icon: "grid",
     items: ["AI-Driven Process Automation", "Predictive Modeling", "Statistical Analysis", "Data Visualization"],
   },
   {
     title: "Spoken Languages",
+    description: "Languages I use to communicate and collaborate.",
     icon: "globe",
     items: ["English (Intermediate)", "Tamil (Native)"],
   },
