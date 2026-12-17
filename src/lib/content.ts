@@ -313,37 +313,55 @@ export const planets: Planet[] = [
   },
 ];
 
-export const skillGroups: { title: string; items: string[] }[] = [
+export type SkillIcon =
+  | "code"
+  | "sparkles"
+  | "chart"
+  | "gear"
+  | "database"
+  | "cloud"
+  | "grid"
+  | "globe";
+
+export const skillGroups: { title: string; icon: SkillIcon; items: string[] }[] = [
   {
     title: "Languages & Frameworks",
+    icon: "code",
     items: ["Python", "Scikit-learn", "TensorFlow", "Keras", "PyTorch", "NLTK", "Hugging Face Transformers", "OpenCV", "FastAPI", "Flask"],
   },
   {
     title: "Generative AI & LLMs",
+    icon: "sparkles",
     items: ["LangChain", "RAG", "LlamaIndex", "LangGraph", "LangServe", "AutoGen", "Prompt Engineering", "GPT", "Gemini", "LLaMA", "Falcon", "DeepSeek"],
   },
   {
     title: "Data Science & AI",
+    icon: "chart",
     items: ["Machine Learning", "Deep Learning", "NLP", "Time Series Analysis", "Predictive Modeling", "Statistical Analysis", "Model Deployment", "AutoML"],
   },
   {
     title: "Data & Tools",
+    icon: "gear",
     items: ["Pandas", "NumPy", "Matplotlib", "Seaborn", "spaCy", "OpenAI API", "REST APIs", "GraphQL", "Neo4j", "Docker", "GitHub Actions", "CI/CD Pipelines"],
   },
   {
     title: "Databases",
+    icon: "database",
     items: ["SQL", "Pinecone", "FAISS", "ChromaDB"],
   },
   {
     title: "Cloud",
+    icon: "cloud",
     items: ["AWS EC2", "AWS S3", "IAM", "ELB", "CloudWatch"],
   },
   {
     title: "Applications",
+    icon: "grid",
     items: ["AI-Driven Process Automation", "Predictive Modeling", "Statistical Analysis", "Data Visualization"],
   },
   {
-    title: "Spoken languages",
+    title: "Spoken Languages",
+    icon: "globe",
     items: ["English (Intermediate)", "Tamil (Native)"],
   },
 ];

@@ -1,9 +1,45 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { GraduationCap, Mail, MapPin } from "lucide-react";
-import { achievements, profile, skillGroups } from "@/lib/content";
+import {
+  ChartColumn,
+  Cloud,
+  Code2,
+  Database,
+  Globe,
+  GraduationCap,
+  LayoutGrid,
+  Mail,
+  MapPin,
+  Settings,
+  Sparkles,
+} from "lucide-react";
+import { achievements, profile, skillGroups, type SkillIcon } from "@/lib/content";
 import { gsap } from "@/lib/gsap";
+
+const SKILL_ICONS: Record<
+  SkillIcon,
+  React.ComponentType<{ size?: number | string; strokeWidth?: number; "aria-hidden"?: boolean }>
+> = {
+  code: Code2,
+  sparkles: Sparkles,
+  chart: ChartColumn,
+  gear: Settings,
+  database: Database,
+  cloud: Cloud,
+  grid: LayoutGrid,
+  globe: Globe,
+};
+
+/** The two densest categories take a wider desktop card so the 3-column grid fills cleanly. */
+const WIDE_CARDS = new Set<SkillIcon>(["sparkles", "gear"]);
+
+const skillLayout = (icon: SkillIcon) => {
+  if (icon === "globe") return " is-full";
+  if (WIDE_CARDS.has(icon)) return " is-wide";
+  if (icon === "grid") return " is-tablet-wide";
+  return "";
+};
 
 export default function AboutSkills() {
   const rootRef = useRef<HTMLElement>(null);
@@ -81,8 +117,8 @@ export default function AboutSkills() {
         </div>
 
         <div className="about-block reveal-item">
-          <div className="about-grid">
-            <div className="about-side">
+          <div className="skills-head">
+            <div>
               <p className="eyebrow-dot">
                 <span className="pulse-dot" aria-hidden="true" />
                 Skills &amp; tools
@@ -91,11 +127,30 @@ export default function AboutSkills() {
                 What I work with.
               </h2>
             </div>
+            <p className="skills-summary mono">
+              {String(skillGroups.length).padStart(2, "0")} categories ·{" "}
+              {skillGroups.reduce((sum, group) => sum + group.items.length, 0)} skills
+            </p>
+          </div>
 
-            <div className="skill-groups">
-              {skillGroups.map((group) => (
-                <div className="skill-group" key={group.title}>
-                  <h3>{group.title}</h3>
+          <div className="skills-grid">
+            {skillGroups.map((group) => {
+              const Icon = SKILL_ICONS[group.icon];
+              return (
+                <article
+                  className={`skill-card${skillLayout(group.icon)}`}
+                  key={group.title}
+                >
+                  <header className="skill-card-head">
+                    <span className="skill-card-icon" aria-hidden="true">
+                      <Icon size={17} strokeWidth={1.75} />
+                    </span>
+                    <h3>{group.title}</h3>
+                    <span className="skill-card-count mono">
+                      <span aria-hidden="true">{String(group.items.length).padStart(2, "0")}</span>
+                      <span className="sr-only">{group.items.length} skills</span>
+                    </span>
+                  </header>
                   <div className="chips">
                     {group.items.map((item) => (
                       <span className="chip" key={item}>
@@ -103,9 +158,9 @@ export default function AboutSkills() {
                       </span>
                     ))}
                   </div>
-                </div>
-              ))}
-            </div>
+                </article>
+              );
+            })}
           </div>
         </div>
       </div>
