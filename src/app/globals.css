@@ -1512,10 +1512,23 @@ html[data-intro="seen"] .preloader {
   position: relative;
 }
 .journey-stage {
+  --j-gutter: clamp(22px, 4.5vw, 64px);
+  --j-card-w: min(410px, 33vw);
   position: relative;
   height: 100vh;
-  min-height: 640px;
+  height: 100dvh;
+  min-height: min(640px, 100dvh);
   overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--j-card-w);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "heading card"
+    "sky card"
+    "controls controls";
+  column-gap: clamp(20px, 3vw, 44px);
+  row-gap: clamp(10px, 1.8vh, 18px);
+  padding: clamp(92px, 13vh, 122px) var(--j-gutter) 22px;
   background: radial-gradient(70% 90% at 28% 50%, #1b130d 0%, #0b0908 62%);
 }
 .journey-vanta {
@@ -1523,18 +1536,25 @@ html[data-intro="seen"] .preloader {
   inset: 0;
   z-index: 0;
   opacity: 0.72;
+  pointer-events: none;
+}
+.journey-sky {
+  grid-area: sky;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  z-index: 1;
 }
 .journey-canvas {
   position: absolute;
   inset: 0;
+  display: block;
   width: 100%;
   height: 100%;
-  z-index: 1;
 }
 .j-heading {
-  position: absolute;
-  left: clamp(22px, 4.5vw, 64px);
-  top: clamp(92px, 13vh, 122px);
+  grid-area: heading;
+  align-self: start;
   z-index: 5;
   max-width: 430px;
   pointer-events: none;
@@ -1562,17 +1582,24 @@ html[data-intro="seen"] .preloader {
   --muted: #a89b8a;
   --dim: #857868;
   --line: rgba(243, 234, 217, 0.14);
-  position: absolute;
-  right: clamp(22px, 4.5vw, 64px);
-  top: 50%;
-  transform: translateY(-50%);
+  grid-area: card;
+  align-self: center;
   z-index: 6;
-  width: min(410px, 33vw);
-  min-height: 290px;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  /* Height follows the content; it only caps to the grid area (which stops
+     above the controls) so short viewports scroll the card instead of
+     clipping it. */
+  max-height: 100%;
   padding: 28px 28px 26px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(240, 163, 94, 0.7) rgba(243, 234, 217, 0.08);
   border-radius: 24px;
   border: 1px solid var(--line);
-  background: linear-gradient(180deg, rgba(28, 21, 15, 0.86), rgba(16, 12, 9, 0.86));
+  background: linear-gradient(180deg, rgba(28, 21, 15, 0.92), rgba(16, 12, 9, 0.92));
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
   box-shadow: 0 40px 80px -40px rgba(0, 0, 0, 0.9);
@@ -1580,6 +1607,18 @@ html[data-intro="seen"] .preloader {
   display: flex;
   flex-direction: column;
   animation: dinfo-in 0.55s var(--ease) both;
+}
+.j-card::-webkit-scrollbar {
+  width: 6px;
+}
+.j-card::-webkit-scrollbar-track {
+  background: rgba(243, 234, 217, 0.06);
+  border-radius: 999px;
+  margin: 20px 0;
+}
+.j-card::-webkit-scrollbar-thumb {
+  background: rgba(240, 163, 94, 0.65);
+  border-radius: 999px;
 }
 .j-card-top {
   display: flex;
@@ -1659,14 +1698,21 @@ html[data-intro="seen"] .preloader {
 .j-card .j-link:hover {
   color: #ffd29e;
 }
+.j-controls {
+  grid-area: controls;
+  position: relative;
+  z-index: 7;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+}
 .j-hud {
-  position: absolute;
-  left: clamp(22px, 4.5vw, 64px);
-  bottom: 26px;
-  z-index: 6;
+  grid-column: 1;
   display: flex;
   align-items: center;
   gap: 20px;
+  min-width: 0;
 }
 .j-odo {
   font-family: var(--font-geist-mono), ui-monospace, monospace;
@@ -1682,8 +1728,9 @@ html[data-intro="seen"] .preloader {
   font-weight: 500;
 }
 .j-progress {
-  width: 150px;
+  width: clamp(64px, 9vw, 150px);
   height: 2px;
+  flex: none;
   background: rgba(243, 234, 217, 0.16);
   overflow: hidden;
 }
@@ -1715,11 +1762,8 @@ html[data-intro="seen"] .preloader {
   background: rgba(30, 22, 15, 0.7);
 }
 .j-nav {
-  position: absolute;
-  left: 50%;
-  bottom: 26px;
-  transform: translateX(-50%);
-  z-index: 7;
+  grid-column: 2;
+  justify-self: center;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -2871,6 +2915,9 @@ html[data-intro="seen"] .preloader {
   .doors-static {
     display: none;
   }
+}
+
+@media (prefers-reduced-motion: no-preference) {
   .journey-enhanced {
     display: block;
   }
@@ -2920,6 +2967,67 @@ html[data-intro="seen"] .preloader {
   .skill-card.is-full .chips {
     flex: 0 1 auto;
     justify-content: flex-end;
+  }
+}
+
+@media (max-width: 1149px) {
+  .j-progress {
+    display: none;
+  }
+}
+
+/* Compact journey: heading, orbit and card stack in normal flow so the card
+   always sits below the orbit and the page can grow freely without clipping. */
+@media (max-width: 899px) {
+  .journey-stage {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+    gap: 18px;
+    padding: 92px var(--j-gutter) 30px;
+    background: radial-gradient(90% 46% at 30% 22%, #1b130d 0%, #0b0908 64%);
+  }
+  .j-heading {
+    position: static;
+    max-width: 560px;
+    padding-top: 0;
+  }
+  .j-heading h2 {
+    font-size: clamp(2.15rem, 8vw, 3.4rem);
+  }
+  .j-heading-copy {
+    max-width: 46ch;
+  }
+  .journey-sky {
+    width: 100%;
+    height: clamp(250px, 62vw, 380px);
+  }
+  .j-card {
+    position: static;
+    width: 100%;
+    max-height: none;
+    overflow: visible;
+    translate: none;
+  }
+  .j-card h3 {
+    font-size: clamp(1.45rem, 4.6vw, 1.9rem);
+  }
+  .j-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 16px;
+    margin-top: 2px;
+  }
+  .j-hud {
+    flex-wrap: wrap;
+    gap: 12px 16px;
+  }
+  .j-nav {
+    order: 2;
   }
 }
 
@@ -2993,10 +3101,6 @@ html[data-intro="seen"] .preloader {
   .proj-section .side-note {
     max-width: 46ch;
   }
-  .j-heading {
-    position: static;
-    padding-top: 56px;
-  }
 }
 
 @media (max-width: 599px) {
@@ -3054,6 +3158,21 @@ html[data-intro="seen"] .preloader {
   }
   .contact-heading {
     max-width: none;
+  }
+  .journey-stage {
+    gap: 16px;
+    padding-top: 86px;
+    padding-bottom: 26px;
+  }
+  .j-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .j-hud {
+    justify-content: space-between;
+  }
+  .j-nav {
+    align-self: center;
   }
 }
 

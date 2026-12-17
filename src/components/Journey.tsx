@@ -122,14 +122,22 @@ export default function Journey() {
   const barRef = useRef<HTMLSpanElement>(null);
   const goToRef = useRef<(index: number) => void>(() => {});
   const [active, setActive] = useState(0);
+  const activeIndexRef = useRef(0);
 
-  // Scroll-scrubbed orbit engine (desktop, no reduced-motion preference only).
+  const commitActive = useCallback((index: number) => {
+    if (activeIndexRef.current === index) return;
+    activeIndexRef.current = index;
+    setActive(index);
+  }, []);
+
+  // Orbit engine. Desktop scrubs the planets with the pinned scroll; compact
+  // screens keep the orbiting canvas and switch planets with the dot nav.
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
 
     const mm = gsap.matchMedia();
-    mm.add("(min-width: 900px) and (prefers-reduced-motion: no-preference)", () => {
+    const setupScene = (pinned: boolean) => {
       const stage = stageRef.current;
       const canvas = canvasRef.current;
       if (!stage || !canvas) return;
@@ -138,25 +146,35 @@ export default function Journey() {
 
       const count = planets.length;
       const stars = makeStars(170);
+      const maxRx = ORBIT_RX[ORBIT_RX.length - 1];
       let width = 0;
       let height = 0;
       let baseScale = 1;
       let inView = true;
       let raf = 0;
       let started = 0;
-      const activeRef = { index: 0 };
-      const cam = { x: 0, y: 0, zoom: 1, ready: false };
+      const cam = { zoom: 1, ready: false };
+      const maxZoom = 1.1;
 
       const resize = () => {
-        width = stage.clientWidth;
-        height = stage.clientHeight;
+        const rect = canvas.getBoundingClientRect();
+        width = Math.max(1, Math.round(rect.width));
+        height = Math.max(1, Math.round(rect.height));
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
         canvas.width = Math.max(1, Math.round(width * dpr));
         canvas.height = Math.max(1, Math.round(height * dpr));
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        baseScale = Math.min(1.05, Math.max(0.56, Math.min(width / 1440, height / 900)));
+        // Fit the whole orbit map (including zoom, planet glow and label) inside
+        // the sky box so it never runs under the card or controls.
+        const fitX = (width - 100) / (2 * maxRx * maxZoom);
+        const fitY = (height - 80) / (2 * maxRx * ORBIT_TILT * maxZoom);
+        baseScale = Math.min(1.05, Math.max(0.3, Math.min(fitX, fitY)));
       };
       resize();
+
+      const ro =
+        typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => resize()) : null;
+      if (ro && canvas.parentElement) ro.observe(canvas.parentElement);
 
       const planetPosition = (index: number, time: number) => {
         const rx = ORBIT_RX[index % ORBIT_RX.length] * baseScale;
@@ -171,30 +189,31 @@ export default function Journey() {
         if (!started) started = now;
         const time = (now - started) / 1000;
         const dt = Math.min(0.05, 1 / 60);
-        const index = activeRef.index;
+        const index = Math.min(count - 1, Math.max(0, activeIndexRef.current));
         const planet = planets[index];
         const color = planet.color;
 
-        const anchorX = width < 1180 ? width * 0.34 : width * 0.385;
-        const anchorY = height * 0.56;
+        if (!pinned && barRef.current) {
+          barRef.current.style.transform = `scaleX(${((index + 1) / count).toFixed(4)})`;
+        }
+
+        const anchorX = width * 0.5;
+        const anchorY = height * 0.5;
 
         // --- camera ---
-        const focus = planetPosition(index, time);
-        const targetZoom = index === 0 ? 1.04 : 1.1;
+        // The sky box is already a reserved lane, so the orbit stays centred
+        // there and only eases its zoom between milestones.
+        const targetZoom = index === 0 ? 1.04 : maxZoom;
         if (!cam.ready) {
-          cam.x = focus.x;
-          cam.y = focus.y;
           cam.zoom = targetZoom;
           cam.ready = true;
         } else {
           const ease = 1 - Math.exp(-dt * 2.8);
-          cam.x += (focus.x - cam.x) * ease;
-          cam.y += (focus.y - cam.y) * ease;
           cam.zoom += (targetZoom - cam.zoom) * ease;
         }
 
-        const toScreenX = (wx: number) => anchorX + (wx - cam.x) * cam.zoom;
-        const toScreenY = (wy: number) => anchorY + (wy - cam.y) * cam.zoom;
+        const toScreenX = (wx: number) => anchorX + wx * cam.zoom;
+        const toScreenY = (wy: number) => anchorY + wy * cam.zoom;
 
         ctx.clearRect(0, 0, width, height);
 
@@ -338,7 +357,16 @@ export default function Journey() {
             const pillW = textWidth + 26;
             const pillH = 24;
             const px = Math.min(width - pillW / 2 - 14, Math.max(pillW / 2 + 14, sx));
-            const py = Math.min(height - 90, sy + radius + 34);
+            const labelBottom = height - Math.min(90, height * 0.26);
+            const labelTop = Math.min(42, height * 0.16);
+            const below = sy + radius + 34;
+            const above = sy - radius - 34;
+            const py =
+              below <= labelBottom
+                ? below
+                : above >= labelTop
+                  ? above
+                  : Math.max(labelTop, Math.min(labelBottom, below));
             ctx.beginPath();
             ctx.roundRect(px - pillW / 2, py - pillH / 2, pillW, pillH, pillH / 2);
             ctx.fillStyle = "rgba(11, 9, 8, 0.78)";
@@ -368,63 +396,83 @@ export default function Journey() {
       const onResize = () => resize();
       window.addEventListener("resize", onResize);
 
-      const total = count;
-      const snapPoints = planets.map((_, i) => (i + 0.5) / total);
-      const timeline = gsap.timeline({
-        scrollTrigger: {
-          trigger: stage,
-          start: "top top",
-          end: () => `+=${Math.round(window.innerHeight * 0.72 * count + 260)}`,
-          pin: true,
-          scrub: 0.65,
-          anticipatePin: 1,
-          invalidateOnRefresh: true,
-          onUpdate: (self) => {
-            const progress = Math.min(0.999999, Math.max(0, self.progress));
-            const index = Math.min(count - 1, Math.floor(progress * count));
-            if (index !== activeRef.index) {
-              activeRef.index = index;
-              setActive(index);
-            }
-            if (barRef.current) {
-              barRef.current.style.transform = `scaleX(${Math.max(0.02, self.progress).toFixed(4)})`;
-            }
+      let unregisterSnap: (() => void) | null = null;
+
+      if (pinned) {
+        const total = count;
+        const snapPoints = planets.map((_, i) => (i + 0.5) / total);
+        const timeline = gsap.timeline({
+          scrollTrigger: {
+            trigger: stage,
+            start: "top top",
+            end: () => `+=${Math.round(window.innerHeight * 0.72 * count + 260)}`,
+            pin: true,
+            scrub: 0.65,
+            anticipatePin: 1,
+            invalidateOnRefresh: true,
+            onUpdate: (self) => {
+              const progress = Math.min(0.999999, Math.max(0, self.progress));
+              const index = Math.min(count - 1, Math.floor(progress * count));
+              commitActive(index);
+              if (barRef.current) {
+                barRef.current.style.transform = `scaleX(${Math.max(0.02, self.progress).toFixed(4)})`;
+              }
+            },
           },
-        },
-      });
-      timeline.to({}, { duration: 1, ease: "none" });
+        });
+        timeline.to({}, { duration: 1, ease: "none" });
 
-      goToRef.current = (index: number) => {
-        const trigger = timeline.scrollTrigger;
-        if (!trigger) return;
-        const target = trigger.start + ((index + 0.5) / total) * (trigger.end - trigger.start);
-        scrollToY(target);
-      };
+        goToRef.current = (index: number) => {
+          const trigger = timeline.scrollTrigger;
+          if (!trigger) return;
+          const target = trigger.start + ((index + 0.5) / total) * (trigger.end - trigger.start);
+          scrollToY(target);
+        };
 
-      const unregisterSnap = registerSnapZone({
-        id: "journey",
-        getRange: () =>
-          timeline.scrollTrigger
-            ? { start: timeline.scrollTrigger.start, end: timeline.scrollTrigger.end }
-            : null,
-        points: snapPoints,
-        duration: 0.6,
-      });
+        unregisterSnap = registerSnapZone({
+          id: "journey",
+          getRange: () =>
+            timeline.scrollTrigger
+              ? { start: timeline.scrollTrigger.start, end: timeline.scrollTrigger.end }
+              : null,
+          points: snapPoints,
+          duration: 0.6,
+        });
 
-      setActive(0);
-      activeRef.index = 0;
+        const progress = timeline.scrollTrigger?.progress ?? 0;
+        const initialIndex = Math.min(
+          count - 1,
+          Math.floor(Math.min(0.999999, Math.max(0, progress)) * count),
+        );
+        activeIndexRef.current = initialIndex;
+        setActive(initialIndex);
+      } else {
+        // Compact layout: no pin, no scroll scrub. The dot nav switches the
+        // active planet and the orbit keeps its continuous motion.
+        goToRef.current = (index: number) => {
+          commitActive(Math.min(count - 1, Math.max(0, index)));
+        };
+      }
 
       return () => {
-        unregisterSnap();
+        unregisterSnap?.();
         window.cancelAnimationFrame(raf);
         window.removeEventListener("resize", onResize);
+        ro?.disconnect();
         io.disconnect();
         goToRef.current = () => {};
       };
-    }, root);
+    };
+
+    mm.add("(min-width: 900px) and (prefers-reduced-motion: no-preference)", () =>
+      setupScene(true),
+    );
+    mm.add("(max-width: 899px) and (prefers-reduced-motion: no-preference)", () =>
+      setupScene(false),
+    );
 
     return () => mm.revert();
-  }, []);
+  }, [commitActive]);
 
   const goTo = useCallback((index: number) => {
     goToRef.current(index);
@@ -440,7 +488,6 @@ export default function Journey() {
       <div className="journey-enhanced">
         <div className="journey-stage" ref={stageRef}>
           <AmbientVanta effect="FOG" className="journey-vanta" options={SKY_OPTIONS} />
-          <canvas ref={canvasRef} className="journey-canvas" aria-hidden="true" />
 
           <div className="j-heading">
             <p className="eyebrow-dot">
@@ -455,6 +502,10 @@ export default function Journey() {
               Scroll to travel through the classes, competitions, internship and projects that shaped
               how I build.
             </p>
+          </div>
+
+          <div className="journey-sky" aria-hidden="true">
+            <canvas ref={canvasRef} className="journey-canvas" />
           </div>
 
           <div
@@ -479,34 +530,37 @@ export default function Journey() {
             </ul>
           </div>
 
-          <div className="j-hud">
-            <div className="j-odo mono" aria-live="polite">
-              {String(active + 1).padStart(2, "0")} <span>/ {String(count).padStart(2, "0")}</span>
-            </div>
-            <div className="j-progress" aria-hidden="true">
-              <span ref={barRef} />
-            </div>
-            <button type="button" className="j-back" onClick={() => scrollToY(0)}>
-              <RotateCcw size={13} aria-hidden="true" />
-              Back to start
-            </button>
-          </div>
-
-          <div className="j-nav" role="group" aria-label="Jump to a milestone">
-            {planets.map((planet, index) => (
-              <button
-                key={planet.title}
-                type="button"
-                className="j-dot"
-                style={{ "--c": planet.color } as React.CSSProperties}
-                aria-current={index === active ? "true" : undefined}
-                aria-label={`${index + 1} of ${count}: ${planet.title} (${planet.period})`}
-                onClick={() => goTo(index)}
-              >
-                <i aria-hidden="true" />
-                <span className="j-tip">{planet.short}</span>
+          <div className="j-controls">
+            <div className="j-hud">
+              <div className="j-odo mono" aria-live="polite">
+                {String(active + 1).padStart(2, "0")}{" "}
+                <span>/ {String(count).padStart(2, "0")}</span>
+              </div>
+              <div className="j-progress" aria-hidden="true">
+                <span ref={barRef} />
+              </div>
+              <button type="button" className="j-back" onClick={() => scrollToY(0)}>
+                <RotateCcw size={13} aria-hidden="true" />
+                Back to start
               </button>
-            ))}
+            </div>
+
+            <div className="j-nav" role="group" aria-label="Jump to a milestone">
+              {planets.map((planet, index) => (
+                <button
+                  key={planet.title}
+                  type="button"
+                  className="j-dot"
+                  style={{ "--c": planet.color } as React.CSSProperties}
+                  aria-current={index === active ? "true" : undefined}
+                  aria-label={`${index + 1} of ${count}: ${planet.title} (${planet.period})`}
+                  onClick={() => goTo(index)}
+                >
+                  <i aria-hidden="true" />
+                  <span className="j-tip">{planet.short}</span>
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       </div>

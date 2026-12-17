@@ -18,10 +18,11 @@ Lenis · GSAP + ScrollTrigger · Vanta (Three.js) · react-bits components · lu
   the active door centres itself, a spotlight card keeps the details in sync, and the
   wall settles on a snap point. On smaller screens and with reduced motion the four
   projects render as a simple card grid instead.
-- **My journey** — a pinned solar system. Seven milestones are drawn on a canvas as
-  planets on orbits; scrolling travels the camera from planet to planet with an
-  odometer, progress bar, jump dots and a "Back to start" control. A static list is
-  used on small screens / reduced motion.
+- **My journey** — a solar system on canvas. On desktop, seven milestones are drawn as
+  planets on orbits; scrolling pins the stage and travels from planet to planet with an
+  odometer, progress bar, jump dots and a "Back to start" control. On smaller screens
+  the heading, orbit and active milestone card stack in normal flow and the jump dots
+  switch planets without pinning. Reduced motion gets the static list.
 - **About, skills, contact** — an editorial about column, grouped skill chips, and a
   dark contact panel with a magnetic "email me" button, copy-to-clipboard, and a
   footer of project/navigation/social links.
