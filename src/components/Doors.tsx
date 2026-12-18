@@ -52,7 +52,11 @@ function StaticDoors() {
                   </li>
                 ))}
               </ul>
-              <Link href={`/projects/${project.slug}`} className="door-card-link">
+              <Link
+                href={`/projects/${project.slug}`}
+                className="door-card-link"
+                aria-label={`Step through to ${project.title}`}
+              >
                 Step through
                 <ArrowRight size={15} aria-hidden="true" />
               </Link>
@@ -60,6 +64,223 @@ function StaticDoors() {
           </article>
         ))}
       </div>
+    </div>
+  );
+}
+
+function MobileDoors() {
+  const router = useRouter();
+  const trackRef = useRef<HTMLDivElement>(null);
+  const openingRef = useRef(false);
+  const timersRef = useRef<number[]>([]);
+  const lockUntilRef = useRef(0);
+  const [active, setActive] = useState(0);
+  const [opening, setOpening] = useState<number | null>(null);
+
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      timers.forEach((id) => window.clearTimeout(id));
+      timers.length = 0;
+    };
+  }, []);
+
+  // Keep the active door and its info in sync with the horizontally swiped hall.
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!track) return;
+    let raf = 0;
+    const measure = () => {
+      raf = 0;
+      if (performance.now() < lockUntilRef.current) return;
+      const slides = Array.from(track.querySelectorAll<HTMLElement>(".mdoor-slide"));
+      if (!slides.length) return;
+      const trackRect = track.getBoundingClientRect();
+      const center = trackRect.left + trackRect.width / 2;
+      let best = 0;
+      let bestDist = Infinity;
+      slides.forEach((slide, index) => {
+        const rect = slide.getBoundingClientRect();
+        const dist = Math.abs(rect.left + rect.width / 2 - center);
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = index;
+        }
+      });
+      setActive((prev) => (prev === best ? prev : best));
+    };
+    const schedule = () => {
+      if (!raf) raf = window.requestAnimationFrame(measure);
+    };
+    measure();
+    track.addEventListener("scroll", schedule, { passive: true });
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(schedule) : null;
+    if (ro) ro.observe(track);
+    return () => {
+      track.removeEventListener("scroll", schedule);
+      ro?.disconnect();
+      if (raf) window.cancelAnimationFrame(raf);
+    };
+  }, []);
+
+  const scrollToDoor = useCallback((index: number) => {
+    const track = trackRef.current;
+    if (!track) return;
+    const slide = track.querySelectorAll<HTMLElement>(".mdoor-slide")[index];
+    if (!slide) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const trackRect = track.getBoundingClientRect();
+    const slideRect = slide.getBoundingClientRect();
+    const left = Math.round(
+      track.scrollLeft + (slideRect.left - trackRect.left) - (trackRect.width - slideRect.width) / 2,
+    );
+    lockUntilRef.current = performance.now() + (reduce ? 80 : 520);
+    setActive(index);
+    track.scrollTo({ left, behavior: reduce ? "auto" : "smooth" });
+    const id = window.setTimeout(() => {
+      lockUntilRef.current = 0;
+      track.dispatchEvent(new Event("scroll"));
+    }, reduce ? 90 : 540);
+    timersRef.current.push(id);
+  }, []);
+
+  const openDoor = useCallback(
+    (index: number) => {
+      if (openingRef.current) return;
+      const project = projects[index];
+      if (!project) return;
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        router.push(`/projects/${project.slug}`);
+        return;
+      }
+      openingRef.current = true;
+      setOpening(index);
+      setActive(index);
+      const id = window.setTimeout(() => {
+        router.push(`/projects/${project.slug}`);
+        const reset = window.setTimeout(() => {
+          openingRef.current = false;
+          setOpening(null);
+        }, 900);
+        timersRef.current.push(reset);
+      }, 680);
+      timersRef.current.push(id);
+    },
+    [router],
+  );
+
+  const handleDoorClick = (event: React.MouseEvent<HTMLAnchorElement>, index: number) => {
+    // Reduced-motion visitors follow the link immediately, with no swing delay.
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    event.preventDefault();
+    openDoor(index);
+  };
+
+  const current = projects[active];
+  const count = projects.length;
+
+  return (
+    <div className="doors-mobile">
+      <div className="dm-info">
+        <p className="eyebrow-dot">
+          <span className="pulse-dot" aria-hidden="true" />
+          Selected work · {String(count).padStart(2, "0")} projects
+        </p>
+        <h2 className="display dm-heading">
+          Choose a <span className="dim">door.</span>
+        </h2>
+
+        <div className="dm-current" key={current.slug} aria-live="polite">
+          <div className="dm-title-row">
+            <h3 className="display">{current.title}</h3>
+            <span className="dm-count mono" aria-hidden="true">
+              {String(active + 1).padStart(2, "0")} / {String(count).padStart(2, "0")}
+            </span>
+          </div>
+          <p className="dm-sub">{current.tagline}</p>
+          <ul className="dm-bullets">
+            {current.bullets.slice(0, 2).map((bullet) => (
+              <li key={bullet}>
+                <CircleCheck size={15} aria-hidden="true" />
+                <span>{bullet}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="dm-foot">
+          <div className="dm-dots" role="group" aria-label="Choose a door">
+            {projects.map((project, index) => (
+              <button
+                key={project.slug}
+                type="button"
+                className="dm-dot"
+                aria-current={index === active ? "true" : undefined}
+                aria-label={`Show door ${index + 1}: ${project.title}`}
+                onClick={() => scrollToDoor(index)}
+              >
+                <i aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+          <Link
+            href={`/projects/${current.slug}`}
+            className="dm-cta"
+            onClick={(event) => handleDoorClick(event, active)}
+          >
+            Step through
+            <ArrowRight size={15} aria-hidden="true" />
+          </Link>
+        </div>
+      </div>
+
+      <div className="dm-room">
+        <div className="dm-wall" aria-hidden="true" />
+        <div className="dm-floor" aria-hidden="true" />
+        <div className="dm-track" ref={trackRef} data-lenis-prevent>
+          {projects.map((project, index) => {
+            const isActive = active === index;
+            const isOpening = opening === index;
+            return (
+              <div
+                key={project.slug}
+                className={`mdoor-slide${isOpening ? " is-open" : ""}`}
+                data-color={project.door}
+                data-active={isActive ? "true" : "false"}
+              >
+                <div className="casing mdoor-casing">
+                  <Link
+                    href={`/projects/${project.slug}`}
+                    className="doorway"
+                    onClick={(event) => handleDoorClick(event, index)}
+                    onFocus={(event) => {
+                      if (
+                        !openingRef.current &&
+                        index !== active &&
+                        event.currentTarget.matches(":focus-visible")
+                      ) {
+                        scrollToDoor(index);
+                      }
+                    }}
+                    aria-label={`Open door ${index + 1}: ${project.title} — ${project.tagline}`}
+                  >
+                    <span className="doorway-light" aria-hidden="true" />
+                    <span className="door">
+                      <span className="door-plate">
+                        <i>{String(index + 1).padStart(2, "0")}</i>
+                        {project.plate}
+                      </span>
+                      <span className="door-handle" aria-hidden="true" />
+                    </span>
+                  </Link>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <p className="dm-hint mono">Swipe to walk the hall · Tap a door to open</p>
     </div>
   );
 }
@@ -217,6 +438,7 @@ export default function Doors() {
   return (
     <section id="work" className="doors" ref={rootRef} aria-label="Selected work">
       <StaticDoors />
+      <MobileDoors />
 
       <div className="doors-enhanced">
         <div className="doors-stage" ref={stageRef}>

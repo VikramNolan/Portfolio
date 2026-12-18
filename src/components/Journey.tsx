@@ -145,22 +145,30 @@ export default function Journey() {
       if (!ctx) return;
 
       const count = planets.length;
-      const stars = makeStars(170);
+      const compact = !pinned;
+      const stars = makeStars(compact ? 110 : 170);
       const maxRx = ORBIT_RX[ORBIT_RX.length - 1];
       let width = 0;
       let height = 0;
       let baseScale = 1;
-      let inView = true;
+      let inView = false;
+      let disposed = false;
       let raf = 0;
-      let started = 0;
+      let lastFrame = 0;
+      let elapsed = 0;
       const cam = { zoom: 1, ready: false };
       const maxZoom = 1.1;
+      // Screen-space planet positions (compact mode) so the sky can be tapped.
+      const planetHits: { x: number; y: number; r: number }[] = [];
 
       const resize = () => {
         const rect = canvas.getBoundingClientRect();
         width = Math.max(1, Math.round(rect.width));
         height = Math.max(1, Math.round(rect.height));
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        // Compact (mobile/tablet) layouts run at a lower pixel ratio to keep the
+        // orbit animation light on phones with high-density screens.
+        const dprCap = compact ? 1.5 : 2;
+        const dpr = Math.min(window.devicePixelRatio || 1, dprCap);
         canvas.width = Math.max(1, Math.round(width * dpr));
         canvas.height = Math.max(1, Math.round(height * dpr));
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -183,12 +191,7 @@ export default function Journey() {
         return { x: Math.cos(angle) * rx, y: Math.sin(angle) * ry, angle, rx, ry };
       };
 
-      const draw = (now: number) => {
-        raf = window.requestAnimationFrame(draw);
-        if (!inView || !width || !height) return;
-        if (!started) started = now;
-        const time = (now - started) / 1000;
-        const dt = Math.min(0.05, 1 / 60);
+      const draw = (time: number, dt: number) => {
         const index = Math.min(count - 1, Math.max(0, activeIndexRef.current));
         const planet = planets[index];
         const color = planet.color;
@@ -279,6 +282,7 @@ export default function Journey() {
           const baseR = PLANET_RADIUS[i % PLANET_RADIUS.length];
           const radius = baseR * (isActive ? 1.55 : 1) * cam.zoom * Math.max(0.72, baseScale);
           const pColor = planets[i].color;
+          planetHits[i] = { x: sx, y: sy, r: radius };
 
           if (isActive) {
             // trail behind the active planet along its orbit
@@ -382,19 +386,118 @@ export default function Journey() {
         }
       };
 
-      raf = window.requestAnimationFrame(draw);
+      // Only advance the orbit while the stage is actually on screen and the
+      // tab is visible; off-screen the requestAnimationFrame loop is stopped.
+      const frame = (now: number) => {
+        raf = 0;
+        if (disposed || !inView || document.hidden) {
+          lastFrame = 0;
+          return;
+        }
+        const delta = lastFrame ? (now - lastFrame) / 1000 : 1 / 60;
+        lastFrame = now;
+        const dt = Math.min(0.05, Math.max(0.001, delta));
+        elapsed += dt;
+        draw(elapsed, dt);
+        raf = window.requestAnimationFrame(frame);
+      };
 
-      // Pause drawing when the stage leaves the viewport.
-      const io = new IntersectionObserver(
-        ([entry]) => {
-          inView = entry.isIntersecting;
-        },
-        { threshold: 0.01 },
-      );
-      io.observe(stage);
+      const startLoop = () => {
+        if (disposed || raf || !inView || document.hidden) return;
+        lastFrame = 0;
+        raf = window.requestAnimationFrame(frame);
+      };
+
+      const stopLoop = () => {
+        if (raf) {
+          window.cancelAnimationFrame(raf);
+          raf = 0;
+        }
+        lastFrame = 0;
+      };
+
+      const onVisibility = () => {
+        if (document.hidden) stopLoop();
+        else startLoop();
+      };
+      document.addEventListener("visibilitychange", onVisibility);
+
+      const onContextLost = (event: Event) => {
+        event.preventDefault();
+        stopLoop();
+      };
+      const onContextRestored = () => {
+        resize();
+        startLoop();
+      };
+      canvas.addEventListener("contextlost", onContextLost);
+      canvas.addEventListener("contextrestored", onContextRestored);
+
+      // Compact layout: the sky is interactive — tap a planet to select it, or
+      // swipe left/right to move to the next/previous milestone. `touch-action:
+      // pan-y` in CSS keeps vertical page scrolling native while horizontal
+      // swipes reach these handlers.
+      let swipe: { id: number; x: number; y: number } | null = null;
+      const onPointerDown = (event: PointerEvent) => {
+        if (pinned || swipe) return;
+        if (event.pointerType === "mouse" && event.button !== 0) return;
+        swipe = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      };
+      const onPointerUp = (event: PointerEvent) => {
+        if (pinned || !swipe || event.pointerId !== swipe.id) return;
+        const dx = event.clientX - swipe.x;
+        const dy = event.clientY - swipe.y;
+        swipe = null;
+        const current = activeIndexRef.current;
+        if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+          const dir = dx < 0 ? 1 : -1;
+          commitActive(Math.min(count - 1, Math.max(0, current + dir)));
+          return;
+        }
+        if (Math.abs(dx) > 12 || Math.abs(dy) > 12) return;
+        const rect = canvas.getBoundingClientRect();
+        const px = event.clientX - rect.left;
+        const py = event.clientY - rect.top;
+        let best = -1;
+        let bestDist = Infinity;
+        for (let i = 0; i < planetHits.length; i++) {
+          const hit = planetHits[i];
+          if (!hit) continue;
+          const dist = Math.hypot(px - hit.x, py - hit.y);
+          if (dist <= Math.max(26, hit.r + 16) && dist < bestDist) {
+            bestDist = dist;
+            best = i;
+          }
+        }
+        if (best >= 0 && best !== current) commitActive(best);
+      };
+      const onPointerCancel = (event: PointerEvent) => {
+        if (swipe && event.pointerId === swipe.id) swipe = null;
+      };
+      if (!pinned) {
+        canvas.addEventListener("pointerdown", onPointerDown);
+        canvas.addEventListener("pointerup", onPointerUp);
+        canvas.addEventListener("pointercancel", onPointerCancel);
+      }
+
+      let io: IntersectionObserver | null = null;
+      if (typeof IntersectionObserver !== "undefined") {
+        io = new IntersectionObserver(
+          ([entry]) => {
+            inView = entry.isIntersecting;
+            if (inView) startLoop();
+            else stopLoop();
+          },
+          { threshold: 0.01 },
+        );
+        io.observe(stage);
+      } else {
+        inView = true;
+        startLoop();
+      }
 
       const onResize = () => resize();
-      window.addEventListener("resize", onResize);
+      window.addEventListener("resize", onResize, { passive: true });
 
       let unregisterSnap: (() => void) | null = null;
 
@@ -455,11 +558,18 @@ export default function Journey() {
       }
 
       return () => {
+        disposed = true;
         unregisterSnap?.();
-        window.cancelAnimationFrame(raf);
+        stopLoop();
         window.removeEventListener("resize", onResize);
+        document.removeEventListener("visibilitychange", onVisibility);
+        canvas.removeEventListener("contextlost", onContextLost);
+        canvas.removeEventListener("contextrestored", onContextRestored);
+        canvas.removeEventListener("pointerdown", onPointerDown);
+        canvas.removeEventListener("pointerup", onPointerUp);
+        canvas.removeEventListener("pointercancel", onPointerCancel);
         ro?.disconnect();
-        io.disconnect();
+        io?.disconnect();
         goToRef.current = () => {};
       };
     };
@@ -499,8 +609,14 @@ export default function Journey() {
               <span style={{ color: "#8d8171" }}>one orbit.</span>
             </h2>
             <p className="j-heading-copy">
-              Scroll to travel through the classes, competitions, internship and projects that shaped
-              how I build.
+              <span className="j-copy-desktop">
+                Scroll to travel through the classes, competitions, internship and projects that
+                shaped how I build.
+              </span>
+              <span className="j-copy-compact">
+                Swipe the sky or tap a planet to travel through the classes, competitions, internship
+                and projects that shaped how I build.
+              </span>
             </p>
           </div>
 
@@ -511,6 +627,7 @@ export default function Journey() {
           <div
             key={active}
             className="j-card"
+            data-lenis-prevent
             style={{ "--p-color": current.color } as React.CSSProperties}
             aria-live="polite"
           >
@@ -539,13 +656,34 @@ export default function Journey() {
               <div className="j-progress" aria-hidden="true">
                 <span ref={barRef} />
               </div>
-              <button type="button" className="j-back" onClick={() => scrollToY(0)}>
+              <button type="button" className="j-back" onClick={() => goTo(0)}>
                 <RotateCcw size={13} aria-hidden="true" />
                 Back to start
               </button>
             </div>
 
-            <div className="j-nav" role="group" aria-label="Jump to a milestone">
+            <div
+              className="j-nav"
+              role="group"
+              aria-label="Jump to a milestone"
+              onKeyDown={(event) => {
+                const key = event.key;
+                if (key !== "ArrowLeft" && key !== "ArrowRight" && key !== "Home" && key !== "End") {
+                  return;
+                }
+                event.preventDefault();
+                const next =
+                  key === "ArrowLeft"
+                    ? Math.max(0, active - 1)
+                    : key === "ArrowRight"
+                      ? Math.min(count - 1, active + 1)
+                      : key === "Home"
+                        ? 0
+                        : count - 1;
+                goTo(next);
+                event.currentTarget.querySelectorAll<HTMLButtonElement>(".j-dot")[next]?.focus();
+              }}
+            >
               {planets.map((planet, index) => (
                 <button
                   key={planet.title}

@@ -1,17 +1,41 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { THEME_EVENT, toggleTheme } from "@/lib/theme";
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
+type Geometry = {
+  W: number;
+  H: number;
+  AX: number;
+  REST: number;
+  MAX_PULL: number;
+};
+
+// Compact screens hang a shorter cord in the header row (between the menu
+// button and the clock); desktop keeps the long cord in the top-right corner.
+const MOBILE_GEO: Geometry = { W: 104, H: 220, AX: 52, REST: 38, MAX_PULL: 82 };
+const DESKTOP_GEO: Geometry = { W: 104, H: 280, AX: 52, REST: 150, MAX_PULL: 66 };
+
 /**
- * A canvas-drawn pull cord hanging from the top-right corner.
+ * A canvas-drawn pull cord hanging from the top edge.
  * Drag the knob down (or press Enter / Space) to flip between dark and light.
+ * The animation loop is demand-driven: it only runs while the cord is moving.
  */
 export default function Cord() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const [compact, setCompact] = useState(false);
+
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 899px)");
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCompact(query.matches);
+    const onChange = () => setCompact(query.matches);
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -21,16 +45,11 @@ export default function Cord() {
     if (!ctx) return;
 
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const W = 88;
-    const H = 230;
+    const { W, H, AX, REST, MAX_PULL } = compact ? MOBILE_GEO : DESKTOP_GEO;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
-    ctx.scale(dpr, dpr);
-
-    const AX = 44;
-    const REST = 150;
-    const MAX_PULL = 74;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     let y = REST;
     let vy = 0;
@@ -39,43 +58,12 @@ export default function Cord() {
     let startY = 0;
     let startX = 0;
     let sway = 0;
-    let swayVel = 0;
     let swayTarget = 0;
     let flash = 0;
     let raf = 0;
-    const t0 = performance.now();
+    let lastTs = 0;
 
-    const triggerToggle = () => {
-      toggleTheme();
-      flash = 1;
-    };
-
-    const onTheme = () => {
-      flash = 1;
-    };
-    window.addEventListener(THEME_EVENT, onTheme);
-
-    const draw = (now: number) => {
-      const time = (now - t0) / 1000;
-
-      // --- physics ---
-      if (dragging) {
-        const k = reduce ? 1 : 0.35;
-        y += (targetY - y) * k;
-        sway += (swayTarget - sway) * (reduce ? 1 : 0.18);
-      } else {
-        // spring back to rest
-        vy += (REST - y) * 0.16;
-        vy *= 0.8;
-        y += vy;
-        const idle = reduce ? 0 : Math.sin(time * 1.05) * 1.5;
-        swayVel += (idle - sway) * 0.028;
-        swayVel *= 0.93;
-        sway += swayVel;
-      }
-      flash *= 0.945;
-      if (flash < 0.005) flash = 0;
-
+    const draw = () => {
       ctx.clearRect(0, 0, W, H);
       const kx = AX + sway;
       const ky = y;
@@ -194,11 +182,86 @@ export default function Cord() {
       ctx.arc(kx, ky + 13, 12.6, 0.2 * Math.PI, 0.8 * Math.PI);
       ctx.stroke();
       ctx.restore();
-
-      raf = window.requestAnimationFrame(draw);
     };
 
-    raf = window.requestAnimationFrame(draw);
+    const settled = () =>
+      !dragging &&
+      Math.abs(y - REST) < 0.06 &&
+      Math.abs(vy) < 0.06 &&
+      Math.abs(sway) < 0.06 &&
+      flash < 0.004;
+
+    const step = (speed: number) => {
+      if (dragging) {
+        const k = reduce ? 1 : 0.35;
+        y += (targetY - y) * (1 - Math.pow(1 - k, speed));
+        sway += (swayTarget - sway) * (1 - Math.pow(0.82, speed));
+      } else if (reduce) {
+        y = REST;
+        vy = 0;
+        sway = 0;
+        flash = 0;
+      } else {
+        // spring back to rest
+        vy += (REST - y) * 0.16 * speed;
+        vy *= Math.pow(0.8, speed);
+        y += vy * speed;
+        sway += (0 - sway) * (1 - Math.pow(0.82, speed));
+      }
+      if (!reduce) {
+        flash *= Math.pow(0.945, speed);
+        if (flash < 0.004) flash = 0;
+      }
+      if (Math.abs(y - REST) < 0.05 && Math.abs(vy) < 0.05) {
+        y = REST;
+        vy = 0;
+      }
+      if (Math.abs(sway) < 0.05) sway = 0;
+    };
+
+    const tick = (now: number) => {
+      raf = 0;
+      const dt = lastTs ? Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000)) : 1 / 60;
+      lastTs = now;
+      step(dt * 60);
+      draw();
+      if (settled()) {
+        lastTs = 0;
+        return;
+      }
+      raf = window.requestAnimationFrame(tick);
+    };
+
+    const kick = () => {
+      if (raf || settled()) return;
+      lastTs = 0;
+      raf = window.requestAnimationFrame(tick);
+    };
+
+    const triggerToggle = () => {
+      toggleTheme();
+      if (reduce) {
+        y = REST;
+        vy = 0;
+        sway = 0;
+        flash = 0;
+        draw();
+        return;
+      }
+      flash = 1;
+      vy += 1.6;
+      kick();
+    };
+
+    const onTheme = () => {
+      if (reduce) return;
+      flash = 1;
+      kick();
+    };
+    window.addEventListener(THEME_EVENT, onTheme);
+
+    // First static frame so the cord is visible before any interaction.
+    draw();
 
     // --- pointer interaction ---
     const onDown = (event: PointerEvent) => {
@@ -206,19 +269,22 @@ export default function Cord() {
       dragging = true;
       startY = event.clientY;
       startX = event.clientX;
+      targetY = y;
       swayTarget = 0;
       try {
         button.setPointerCapture(event.pointerId);
       } catch {
         /* noop */
       }
+      kick();
     };
 
     const onMove = (event: PointerEvent) => {
       if (!dragging) return;
       const dy = clamp(event.clientY - startY, 0, MAX_PULL);
       targetY = REST + dy;
-      swayTarget = clamp((event.clientX - startX) * 0.14, -12, 12);
+      swayTarget = reduce ? 0 : clamp((event.clientX - startX) * 0.14, -12, 12);
+      kick();
     };
 
     const onUp = (event: PointerEvent) => {
@@ -229,20 +295,43 @@ export default function Cord() {
       } catch {
         /* noop */
       }
-      const pulled = y - REST;
+      const pulled = Math.max(y, targetY) - REST;
       targetY = REST;
       swayTarget = 0;
-      if (pulled > 26) {
+      if (pulled > 24) {
         triggerToggle();
+      } else if (reduce) {
+        y = REST;
+        draw();
       } else {
-        vy += 0.6;
+        vy += 1.2;
       }
+      kick();
+    };
+
+    const onCancel = (event: PointerEvent) => {
+      if (!dragging) return;
+      dragging = false;
+      try {
+        button.releasePointerCapture(event.pointerId);
+      } catch {
+        /* noop */
+      }
+      targetY = REST;
+      swayTarget = 0;
+      if (reduce) {
+        y = REST;
+        draw();
+      } else {
+        vy += 0.4;
+      }
+      kick();
     };
 
     button.addEventListener("pointerdown", onDown);
     button.addEventListener("pointermove", onMove);
     button.addEventListener("pointerup", onUp);
-    button.addEventListener("pointercancel", onUp);
+    button.addEventListener("pointercancel", onCancel);
 
     const keyHandler = (event: KeyboardEvent) => {
       if (event.target !== button) return;
@@ -259,10 +348,10 @@ export default function Cord() {
       button.removeEventListener("pointerdown", onDown);
       button.removeEventListener("pointermove", onMove);
       button.removeEventListener("pointerup", onUp);
-      button.removeEventListener("pointercancel", onUp);
+      button.removeEventListener("pointercancel", onCancel);
       button.removeEventListener("keydown", keyHandler);
     };
-  }, []);
+  }, [compact]);
 
   return (
     <>

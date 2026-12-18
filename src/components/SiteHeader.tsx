@@ -29,6 +29,7 @@ function LocalClock() {
     <span className="time-pill mono" aria-label="Local time in Tamil Nadu, India">
       <Clock size={13} aria-hidden="true" />
       <span className="time-city">Tamil Nadu, IN</span>
+      <span className="time-mobile">Local time</span>
       <strong>{time ?? "--:--"}</strong>
     </span>
   );
@@ -150,7 +151,12 @@ export default function SiteHeader() {
         </nav>
       </header>
 
-      <div id="mobile-menu" className={`mmenu${open ? " is-open" : ""}`} aria-hidden={!open}>
+      <div
+        id="mobile-menu"
+        className={`mmenu${open ? " is-open" : ""}`}
+        aria-hidden={!open}
+        data-lenis-prevent
+      >
         <div className="mmenu-top">
           <Link href="/" className="brand" onClick={handleBrand} tabIndex={open ? 0 : -1}>
             Vikram S<span>.</span>

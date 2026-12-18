@@ -116,11 +116,13 @@ body {
 a {
   color: inherit;
   text-decoration: none;
+  touch-action: manipulation;
 }
 
 button {
   font: inherit;
   color: inherit;
+  touch-action: manipulation;
 }
 
 img,
@@ -497,6 +499,9 @@ html[data-intro="seen"] .preloader {
   color: var(--ink);
   font-weight: 600;
 }
+.time-pill .time-mobile {
+  display: none;
+}
 .icon-btn {
   display: none;
   align-items: center;
@@ -527,6 +532,7 @@ html[data-intro="seen"] .preloader {
   visibility: hidden;
   transition: transform 0.6s var(--ease), visibility 0s linear 0.6s;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .mmenu.is-open {
   transform: translateY(0);
@@ -586,23 +592,26 @@ html[data-intro="seen"] .preloader {
   position: fixed;
   top: 0;
   right: 0;
-  z-index: 60;
+  z-index: 74;
   pointer-events: none;
-  width: 88px;
-  height: 230px;
+  width: 104px;
+  height: 280px;
 }
 .cord-hit {
   position: fixed;
   top: 0;
-  right: 8px;
-  z-index: 61;
-  width: 72px;
-  height: 196px;
+  right: 0;
+  z-index: 75;
+  width: 104px;
+  height: 200px;
   padding: 0;
   border: 0;
   background: transparent;
   cursor: grab;
   touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 .cord-hit:active {
   cursor: grabbing;
@@ -934,6 +943,11 @@ html[data-intro="seen"] .preloader {
   display: flex;
   gap: 10px;
   align-items: center;
+  min-width: 0;
+}
+.photo-back .card-rows a {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .photo-back .card-rows svg {
   flex: none;
@@ -990,17 +1004,23 @@ html[data-intro="seen"] .preloader {
   margin-inline: auto;
 }
 .door-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   border-radius: 22px;
   border: 1px solid var(--line);
   background: linear-gradient(180deg, var(--bg-2), var(--bg));
   overflow: hidden;
+  cursor: pointer;
   transition: border-color 0.3s, transform 0.4s var(--ease);
 }
 .door-card:hover {
   border-color: var(--door-c, var(--line-strong));
   transform: translateY(-4px);
+}
+.door-card:active {
+  transform: scale(0.985);
+  border-color: var(--door-c, var(--line-strong));
 }
 .door-card-art {
   position: relative;
@@ -1116,6 +1136,26 @@ html[data-intro="seen"] .preloader {
   transition: color 0.25s, border-color 0.25s, gap 0.25s;
 }
 .door-card-link:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+  gap: 12px;
+}
+/* Stretch the link over the whole card so every door is tappable on mobile. */
+.door-card-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 22px;
+}
+.door-card-link:focus-visible {
+  outline: none;
+}
+.door-card-link:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+  border-radius: 22px;
+}
+.door-card:active .door-card-link {
   color: var(--accent);
   border-color: var(--accent);
   gap: 12px;
@@ -1500,6 +1540,273 @@ html[data-intro="seen"] .preloader {
 }
 
 /* ============================================================
+   MOBILE DOORS (lightweight swipeable hall, shown under 900px)
+   ============================================================ */
+.doors-mobile {
+  display: none;
+}
+.dm-info {
+  padding-inline: 20px;
+  max-width: 640px;
+  margin-inline: auto;
+}
+.dm-heading {
+  margin-top: 12px;
+  font-size: clamp(2.2rem, 9vw, 3.3rem);
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  line-height: 0.98;
+}
+.dm-heading .dim {
+  color: var(--dim);
+}
+.dm-current {
+  margin-top: 20px;
+  animation: dinfo-in 0.45s var(--ease) both;
+}
+.dm-title-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+}
+.dm-title-row h3 {
+  font-size: clamp(1.45rem, 5.6vw, 1.95rem);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.08;
+}
+.dm-count {
+  flex: none;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+.dm-sub {
+  margin-top: 8px;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.dm-bullets {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.dm-bullets li {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+}
+.dm-bullets svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--accent);
+}
+.dm-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-top: 12px;
+}
+.dm-dots {
+  display: flex;
+  align-items: center;
+  margin-left: -6px;
+}
+.dm-dot {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.dm-dot i {
+  display: block;
+  width: 16px;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--line-strong);
+  transition: width 0.3s var(--ease), background-color 0.3s var(--ease);
+}
+.dm-dot[aria-current="true"] i {
+  width: 28px;
+  background: var(--ink);
+}
+.dm-cta {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 0.25s var(--ease), color 0.25s var(--ease), transform 0.2s var(--ease);
+}
+.dm-cta:hover {
+  background: var(--accent);
+  color: #1a1209;
+}
+.dm-cta:active {
+  transform: scale(0.97);
+}
+.dm-room {
+  --dm-h: clamp(252px, 68vw, 350px);
+  --dm-slide: min(68vw, 292px);
+  position: relative;
+  height: var(--dm-h);
+  margin-top: 18px;
+  overflow: hidden;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-2);
+}
+.dm-wall {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(54% 64% at 50% 34%, color-mix(in srgb, var(--accent) 15%, transparent), transparent 72%),
+    linear-gradient(180deg, color-mix(in srgb, var(--bg-2) 92%, var(--bg) 8%), var(--bg-3));
+  pointer-events: none;
+}
+.dm-floor {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 20%;
+  z-index: 1;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bg-3) 84%, #000 16%), color-mix(in srgb, var(--bg) 88%, #000 12%));
+  border-top: 1px solid var(--line-strong);
+  box-shadow: 0 -16px 26px -14px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+.dm-track {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding-inline: calc((100% - var(--dm-slide)) / 2);
+  scroll-padding-inline: calc((100% - var(--dm-slide)) / 2);
+}
+.dm-track::-webkit-scrollbar {
+  display: none;
+}
+.mdoor-slide {
+  --door-c: var(--navy);
+  --door-deep: var(--navy-deep);
+  position: relative;
+  flex: 0 0 var(--dm-slide);
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: calc(var(--dm-h) * 0.2);
+  scroll-snap-align: center;
+  opacity: 0.55;
+  transition: opacity 0.45s var(--ease);
+}
+.mdoor-slide[data-color="navy"] {
+  --door-c: var(--navy);
+  --door-deep: var(--navy-deep);
+}
+.mdoor-slide[data-color="rust"] {
+  --door-c: var(--rust);
+  --door-deep: var(--rust-deep);
+}
+.mdoor-slide[data-color="forest"] {
+  --door-c: var(--forest);
+  --door-deep: var(--forest-deep);
+}
+.mdoor-slide[data-color="graphite"] {
+  --door-c: var(--graphite);
+  --door-deep: var(--graphite-deep);
+}
+.mdoor-slide[data-active="true"] {
+  opacity: 1;
+}
+.mdoor-casing {
+  width: min(50vw, 196px);
+  height: calc(var(--dm-h) * 0.78);
+  padding: 11px 10px 0;
+  border-radius: 110px 110px 0 0;
+  transform: translateY(4px) scale(0.95);
+  transform-origin: center bottom;
+  transition: transform 0.6s var(--ease);
+}
+.mdoor-slide[data-active="true"] .mdoor-casing {
+  transform: translateY(0) scale(1);
+}
+.mdoor-casing .doorway {
+  border-radius: 100px 100px 0 0;
+  text-decoration: none;
+}
+.mdoor-casing .doorway:active .door {
+  filter: brightness(1.12);
+}
+.mdoor-casing .doorway-light {
+  opacity: 0;
+  transition: opacity 0.6s var(--ease);
+}
+.mdoor-slide[data-active="true"] .doorway-light,
+.mdoor-slide.is-open .doorway-light {
+  opacity: 0.92;
+}
+.mdoor-casing .door {
+  padding-top: 16%;
+}
+.mdoor-casing .door-plate {
+  padding: 6px 11px;
+  gap: 6px;
+  background: linear-gradient(180deg, #f4d795, #b98a45);
+  border-color: rgba(255, 255, 255, 0.45);
+  color: #2b1a08;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  font-size: 10.5px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+.mdoor-casing .door-plate i {
+  color: #77460f;
+}
+.mdoor-slide.is-open .door {
+  transform: rotateY(-84deg);
+}
+.dm-hint {
+  padding: 12px 20px 0;
+  text-align: center;
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+/* ============================================================
    JOURNEY (space / solar system)
    ============================================================ */
 .journey {
@@ -1576,6 +1883,9 @@ html[data-intro="seen"] .preloader {
   line-height: 1.62;
   color: rgba(243, 234, 217, 0.64);
 }
+.j-copy-compact {
+  display: none;
+}
 .j-card {
   --ink: #f3ead9;
   --ink-2: rgba(243, 234, 217, 0.76);
@@ -1594,6 +1904,7 @@ html[data-intro="seen"] .preloader {
   max-height: 100%;
   padding: 28px 28px 26px;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: rgba(240, 163, 94, 0.7) rgba(243, 234, 217, 0.08);
@@ -3155,10 +3466,6 @@ html[data-intro="seen"] .preloader {
   .nav-links {
     display: none;
   }
-  .cord-cv,
-  .cord-hit {
-    display: none;
-  }
   .menu-btn {
     display: inline-flex;
   }
@@ -3166,6 +3473,15 @@ html[data-intro="seen"] .preloader {
     display: inline-flex;
   }
   .time-pill .time-city {
+    display: none;
+  }
+}
+
+/* Between the desktop nav and the phone layout the clock pill sits where the
+   cord would hang, so the round theme button stays in charge there. */
+@media (min-width: 900px) and (max-width: 1079px) {
+  .cord-cv,
+  .cord-hit {
     display: none;
   }
 }
@@ -3185,6 +3501,14 @@ html[data-intro="seen"] .preloader {
 /* Compact journey: heading, orbit and card stack in normal flow so the card
    always sits below the orbit and the page can grow freely without clipping. */
 @media (max-width: 899px) {
+  /* Phones and tablets get the swipeable, lightweight door hall instead of
+     the pinned desktop hallway or the static reduced-motion cards. */
+  .doors-static {
+    display: none;
+  }
+  .doors-mobile {
+    display: block;
+  }
   .journey-stage {
     display: flex;
     flex-direction: column;
@@ -3206,9 +3530,24 @@ html[data-intro="seen"] .preloader {
   .j-heading-copy {
     max-width: 46ch;
   }
+  .j-copy-desktop {
+    display: none;
+  }
+  .j-copy-compact {
+    display: inline;
+  }
   .journey-sky {
-    width: 100%;
-    height: clamp(250px, 62vw, 380px);
+    width: calc(100% + var(--j-gutter) * 2);
+    margin-inline: calc(var(--j-gutter) * -1);
+    height: clamp(290px, 82vw, 420px);
+    touch-action: pan-y;
+    background: radial-gradient(56% 62% at 50% 50%, rgba(240, 163, 94, 0.1), transparent 72%),
+      radial-gradient(44% 52% at 74% 26%, rgba(127, 159, 214, 0.08), transparent 72%);
+  }
+  /* The canvas itself receives the pointer events, so it needs its own
+     touch-action (the property does not inherit from the wrapper). */
+  .journey-canvas {
+    touch-action: pan-y;
   }
   .j-card {
     position: static;
@@ -3238,6 +3577,58 @@ html[data-intro="seen"] .preloader {
 }
 
 @media (max-width: 899px) {
+  /* Mobile header: menu left, pull-cord centre, local-time pill right. */
+  .nav-inner {
+    padding-inline: 16px;
+    gap: 0;
+  }
+  .nav-inner > .brand {
+    display: none;
+  }
+  .nav-right {
+    flex: 1;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .menu-btn {
+    order: -1;
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--bg-2) 72%, transparent);
+  }
+  .theme-mobile {
+    display: none;
+  }
+  .time-pill {
+    display: inline-flex;
+    gap: 5px;
+    padding: 7px 11px;
+    font-size: 10.5px;
+    letter-spacing: 0.03em;
+    background: color-mix(in srgb, var(--bg-2) 72%, transparent);
+  }
+  .time-pill svg {
+    width: 12px;
+    height: 12px;
+  }
+  .time-pill .time-mobile {
+    display: inline;
+  }
+  /* Short cord hanging in the header row between the menu and the clock. */
+  .cord-cv {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    height: 220px;
+  }
+  .cord-hit {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    width: 84px;
+    height: 96px;
+  }
   .hero {
     padding-top: 82px;
   }
@@ -3351,11 +3742,23 @@ html[data-intro="seen"] .preloader {
   .metric-grid {
     grid-template-columns: 1fr 1fr;
   }
-  .time-pill {
-    display: none;
-  }
   .footer-grid {
     grid-template-columns: 1fr;
+  }
+  .hero-ctas {
+    gap: 8px;
+    margin-top: 24px;
+  }
+  .hero-ctas .pill {
+    height: 46px;
+    padding: 0 16px;
+    font-size: 14px;
+    gap: 7px;
+  }
+  .hero-ctas .pill-arrow {
+    width: 24px;
+    height: 24px;
+    margin-right: -6px;
   }
   .contact-hero {
     flex-direction: column;
@@ -3396,6 +3799,145 @@ html[data-intro="seen"] .preloader {
   }
   .j-nav {
     align-self: center;
+  }
+}
+
+/* Narrow phones: tighten the flipped card so the wrapped contact links clear
+   the inner border and never clip. */
+@media (max-width: 389px) {
+  .photo-back {
+    padding: 20px 18px;
+  }
+  .photo-back .card-mark {
+    font-size: 12px;
+  }
+  .photo-back h3 {
+    font-size: 1.55rem;
+  }
+  .photo-back .card-role {
+    margin-top: 8px;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .photo-back .card-rows {
+    margin-top: 14px;
+    gap: 4px;
+    font-size: 11.5px;
+  }
+  .photo-back .card-rows span {
+    gap: 8px;
+  }
+}
+
+@media (max-width: 339px) {
+  /* 320px-class screens: 11px keeps the LinkedIn URL on a single line. */
+  .photo-back .card-rows {
+    font-size: 11px;
+  }
+}
+
+/* Narrow phones: hide the clock label so the pill clears the hanging cord. */
+@media (max-width: 379px) {
+  .time-pill .time-mobile {
+    display: none;
+  }
+}
+
+/* Touch devices: no hover, so avoid sticky hover states and reveal the hint
+   only where hover actually exists. */
+@media (hover: none) {
+  .photo-hint {
+    display: none;
+  }
+  .door-card:hover {
+    transform: none;
+  }
+  .dm-cta:hover {
+    background: var(--ink);
+    color: var(--bg);
+  }
+}
+
+/* Touch targets: keep controls comfortable to tap on phones and tablets. */
+@media (max-width: 899px), (hover: none) and (pointer: coarse) {
+  .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .photo-card-btn {
+    height: 44px;
+  }
+  .photo-back .card-close {
+    top: 16px;
+    right: 16px;
+    height: 44px;
+    padding: 0 15px;
+  }
+  .j-nav {
+    gap: 0;
+    padding: 4px 6px;
+  }
+  .j-dot {
+    width: 36px;
+    height: 44px;
+  }
+  .j-back {
+    min-height: 44px;
+    padding: 10px 16px;
+  }
+  .contact-copy-btn {
+    margin-top: 8px;
+    min-height: 44px;
+    padding: 10px 0;
+    font-size: 12px;
+  }
+  .contact-rows li {
+    padding: 4px 0;
+  }
+  .contact-rows a {
+    min-height: 44px;
+    padding: 4px 0;
+  }
+  .contact-field input {
+    min-height: 44px;
+  }
+  .footer-col ul {
+    gap: 2px;
+  }
+  .footer-col a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 4px 0;
+  }
+  .about-meta a.link-u {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .about-meta a.link-u::after {
+    bottom: 9px;
+  }
+  .back-link {
+    min-height: 44px;
+  }
+  .mmenu-foot a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
+/* Seven 44px-wide dots fit inside the justify-pill from 375px up; the 320px
+   layout keeps 44px height and a 36px width so nothing overflows. */
+@media (min-width: 375px) and (max-width: 899px), (min-width: 375px) and (hover: none) and (pointer: coarse) {
+  .j-dot {
+    width: 44px;
   }
 }
 

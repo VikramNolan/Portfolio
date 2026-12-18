@@ -15,6 +15,18 @@ export default function Hero() {
   const rootRef = useRef<HTMLElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const [flipped, setFlipped] = useState(false);
+  const [touchColored, setTouchColored] = useState(false);
+
+  // Touch devices have no hover, so reveal the colour portrait by default
+  // instead of leaving it desaturated behind a hover-only effect.
+  useEffect(() => {
+    const query = window.matchMedia("(hover: none), (pointer: coarse)");
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setTouchColored(query.matches);
+    const onChange = () => setTouchColored(query.matches);
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, []);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -124,7 +136,7 @@ export default function Hero() {
           <div className="hero-photo hero-anim">
             <div
               ref={cardRef}
-              className={`photo-card${flipped ? " is-flipped" : ""}`}
+              className={`photo-card${touchColored ? " is-colored" : ""}${flipped ? " is-flipped" : ""}`}
               onPointerMove={handleTilt}
               onPointerLeave={handleTiltEnd}
             >
@@ -143,7 +155,10 @@ export default function Hero() {
                 <button
                   type="button"
                   className="photo-card-btn"
-                  onClick={() => setFlipped(true)}
+                  onClick={() => {
+                    handleTiltEnd();
+                    setFlipped(true);
+                  }}
                   aria-label="Flip photo to show my card"
                 >
                   <RotateCw size={14} aria-hidden="true" />
